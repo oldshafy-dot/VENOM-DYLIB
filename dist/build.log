@@ -1,14 +1,14 @@
 [1;31m> [1;3;39mMaking all for tweak Venom…[m
 [0;32m==> [1;39mCompiling Esp_Full.mm (arm64)…[m
-[0;32m==> [1;39mCompiling freefire.mm (arm64)…[m
 [0;32m==> [1;39mCompiling AppLanguage.mm (arm64)…[m
+[0;32m==> [1;39mCompiling freefire.mm (arm64)…[m
 [0;32m==> [1;39mCompiling LIB/IMGUI/imgui_impl_metal.mm (arm64)…[m
-[0;32m==> [1;39mCompiling menu.mm (arm64)…[m
 [0;32m==> [1;39mCompiling LIB/IMGUI/imgui_demo.cpp (arm64)…[m
-[0;32m==> [1;39mCompiling LIB/IMGUI/imgui_tables.cpp (arm64)…[m
+[0;32m==> [1;39mCompiling menu.mm (arm64)…[m
 [0;32m==> [1;39mCompiling LIB/IMGUI/imgui.cpp (arm64)…[m
-[0;32m==> [1;39mCompiling fishhook/fishhook.c (arm64)…[m
+[0;32m==> [1;39mCompiling LIB/IMGUI/imgui_tables.cpp (arm64)…[m
 [0;32m==> [1;39mCompiling LIB/IMGUI/imgui_draw.cpp (arm64)…[m
+[0;32m==> [1;39mCompiling fishhook/fishhook.c (arm64)…[m
 [0;32m==> [1;39mCompiling fishhook/mach_excServer.c (arm64)…[m
 [0;32m==> [1;39mCompiling fishhook/hook.c (arm64)…[m
 [0;32m==> [1;39mCompiling fishhook/patch.mm (arm64)…[m
@@ -28,12 +28,11 @@
 [0;32m==> [1;39mCompiling crypto/sha256.c (arm64)…[m
 [0;32m==> [1;39mCompiling RequireESP/Offsets.cpp (arm64)…[m
 [0;32m==> [1;39mCompiling LIB/IMGUI/imgui_widgets.cpp (arm64)…[m
-[0;32m==> [1;39mCompiling AppLanguage.cpp (arm64)…[m
 [0;32m==> [1;39mCompiling load/load.mm (arm64)…[m
+[0;32m==> [1;39mCompiling AppLanguage.cpp (arm64)…[m
 [0;33m==> [1;39mLinking tweak Venom (arm64)…[m
 [0;34m==> [1;39mGenerating debug symbols for Venom…[m
 [0;34m==> [1;39mStripping Venom (arm64)…[m
 [0;34m==> [1;39mSigning Venom…[m
 [1;31m> [1;3;39mMaking stage for tweak Venom…[m
-plistutil: error while loading shared libraries: libplist-2.0.so.4: cannot open shared object file: No such file or directory
-make: *** [/home/runner/theos/makefiles/package.mk:11: internal-package] Error 127
+dm.pl: building package `venom:iphoneos-arm' in `./packages/venom_1.0.0_iphoneos-arm.deb'
