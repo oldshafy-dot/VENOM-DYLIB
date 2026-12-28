@@ -47,6 +47,66 @@ __struct_MenuContext *__ctx = NULL;
 
 bool fixAuthenticationAccount = false;
 
+#pragma mark - Window helpers
+
+UIWindowScene *VenomActiveWindowScene(void) {
+    UIWindowScene *fallback = nil;
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (![scene isKindOfClass:[UIWindowScene class]]) continue;
+        UIWindowScene *ws = (UIWindowScene *)scene;
+        if (ws.activationState == UISceneActivationStateForegroundActive) return ws;
+        if (!fallback && ws.activationState != UISceneActivationStateUnattached) fallback = ws;
+    }
+    return fallback;
+}
+
+UIWindow *VenomActiveWindow(void) {
+    UIWindowScene *ws = VenomActiveWindowScene();
+    if (ws) {
+        UIWindow *withRoot = nil;
+        UIWindow *anyVisible = nil;
+        for (UIWindow *w in ws.windows) {
+            if (w.hidden || CGRectGetWidth(w.bounds) <= 0) continue;
+            if (w.windowLevel > UIWindowLevelNormal) continue;
+            if (w.isKeyWindow && w.rootViewController) return w;
+            if (!withRoot && w.rootViewController) withRoot = w;
+            if (!anyVisible) anyVisible = w;
+        }
+        if (withRoot) return withRoot;
+        if (anyVisible) return anyVisible;
+    }
+
+    id<UIApplicationDelegate> del = UIApplication.sharedApplication.delegate;
+    if ([del respondsToSelector:@selector(window)]) {
+        UIWindow *w = del.window;
+        if (w && !w.hidden && CGRectGetWidth(w.bounds) > 0) return w;
+    }
+
+    UIWindow *keyWin = UIApplication.sharedApplication.keyWindow;
+    if (keyWin && !keyWin.hidden) return keyWin;
+
+    for (UIWindow *w in UIApplication.sharedApplication.windows) {
+        if (!w.hidden && CGRectGetWidth(w.bounds) > 0) return w;
+    }
+    return nil;
+}
+
+UIWindow *VenomNewOverlayWindow(void) {
+    UIWindowScene *ws = VenomActiveWindowScene();
+    UIWindow *w = nil;
+    if (ws) {
+        w = [[UIWindow alloc] initWithWindowScene:ws];
+        CGRect bounds = ws.coordinateSpace.bounds;
+        if (CGRectGetWidth(bounds) <= 0 || CGRectGetHeight(bounds) <= 0) bounds = UIScreen.mainScreen.bounds;
+        w.frame = bounds;
+    } else {
+        w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+    }
+    w.backgroundColor = [UIColor clearColor];
+    w.windowLevel = UIWindowLevelAlert + 1;
+    return w;
+}
+
 __attribute__((always_inline, visibility("hidden")))
 static BOOL customPointInside(id self, SEL _cmd, CGPoint point, UIEvent *event) {
     NSNumber *allowNum = objc_getAssociatedObject(self, kAllowTouchKey);
@@ -79,6 +139,8 @@ static void handlerFunc(id self, SEL _cmd, UITapGestureRecognizer *gesture) {
 __attribute__((visibility("hidden"))) static void __sub_VjQZKjgZ(void);
 __attribute__((visibility("hidden"))) static void __sub_TouchGestureInit(UIWindow *w);
 __attribute__((visibility("hidden"))) static void __sub_SetupOverlay(void);
+__attribute__((visibility("hidden"))) static void __VenomOpenMenuWhenReady(void);
+static void VenomWaitAndStartLogin(NSInteger attempt);
 
 static size_t _curl_write_cb(void *contents, size_t size, size_t nmemb, void *userp) {
     size_t realsize = size * nmemb;
@@ -92,15 +154,15 @@ void showAlert(NSString *title, NSString *message) {
     dispatch_async(dispatch_get_main_queue(), ^{
         if (g_alertWindow) return;
 
-        g_alertWindow = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
-        g_alertWindow.backgroundColor = [UIColor clearColor];
-        g_alertWindow.windowLevel = UIWindowLevelAlert + 1;
+        g_alertWindow = VenomNewOverlayWindow();
 
         UIViewController *rootVC = [UIViewController new];
         rootVC.view.backgroundColor = [UIColor clearColor];
+        rootVC.view.frame = g_alertWindow.bounds;
         g_alertWindow.rootViewController = rootVC;
 
-        UIView *bg = [[UIView alloc] initWithFrame:UIScreen.mainScreen.bounds];
+        UIView *bg = [[UIView alloc] initWithFrame:rootVC.view.bounds];
+        bg.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         bg.backgroundColor = [UIColor colorWithWhite:0 alpha:0.5];
         [rootVC.view addSubview:bg];
 
@@ -617,15 +679,15 @@ void showAlertWithButton(NSString *title, NSString *message, NSString *buttonTex
     dispatch_async(dispatch_get_main_queue(), ^{
         if (g_alertWindow) return;
 
-        g_alertWindow = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
-        g_alertWindow.backgroundColor = [UIColor clearColor];
-        g_alertWindow.windowLevel = UIWindowLevelAlert + 1;
+        g_alertWindow = VenomNewOverlayWindow();
 
         UIViewController *rootVC = [UIViewController new];
         rootVC.view.backgroundColor = [UIColor clearColor];
+        rootVC.view.frame = g_alertWindow.bounds;
         g_alertWindow.rootViewController = rootVC;
 
-        UIView *bg = [[UIView alloc] initWithFrame:UIScreen.mainScreen.bounds];
+        UIView *bg = [[UIView alloc] initWithFrame:rootVC.view.bounds];
+        bg.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         bg.backgroundColor = [UIColor colorWithWhite:0 alpha:0.5];
         [rootVC.view addSubview:bg];
 
@@ -1105,14 +1167,21 @@ static void dyn_loginTapped(id self, SEL _cmd) {
 
 __attribute__((always_inline, visibility("hidden")))
 static void dyn_show(id self, SEL _cmd) {
-    UIWindow *alertWindow = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
-    alertWindow.backgroundColor = [UIColor clearColor];
-    alertWindow.windowLevel = UIWindowLevelAlert + 1;
+    UIWindow *alertWindow = VenomNewOverlayWindow();
+    NSLog(@"[Venom] dyn_show: scene=%@ window=%@ bounds=%@", VenomActiveWindowScene(), alertWindow, NSStringFromCGRect(alertWindow.bounds));
 
     UIViewController *rootVC = [UIViewController new];
     rootVC.view.backgroundColor = [UIColor clearColor];
+    rootVC.view.frame = alertWindow.bounds;
     alertWindow.rootViewController = rootVC;
 
+    ((UIView *)self).frame = alertWindow.bounds;
+    ((UIView *)self).autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    UIView *bg = objc_getAssociatedObject(self, kBackgroundViewKey);
+    if (bg) {
+        bg.frame = ((UIView *)self).bounds;
+        bg.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    }
     [rootVC.view addSubview:(UIView *)self];
 
     objc_setAssociatedObject(self, kAlertWindowKey, alertWindow, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -1228,11 +1297,11 @@ static void showLoginAlert(void) {
                     [[NSUserDefaults standardUserDefaults] setBool:NO forKey:[NSString stringWithUTF8String:oxorany("LastLoginFailed")]];
                     [[NSUserDefaults standardUserDefaults] synchronize];
 
+                    NSLog(@"[Venom] key accepted, opening menu...");
                     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
                         extraInfoInstance = [_gVa1KpYoL9xT new];
                         [extraInfoInstance KhanhTrinh];
-                        __sub_SetupOverlay();
-                        __sub_VjQZKjgZ();
+                        __VenomOpenMenuWhenReady();
                     });
                 }
             });
@@ -1251,6 +1320,63 @@ static void __deleteSessionDatabase(void) {
     NSFileManager *fileManager = [NSFileManager defaultManager];
     if ([fileManager fileExistsAtPath:filePath]) {
         [fileManager removeItemAtPath:filePath error:nil];
+    }
+}
+
+// Waits (up to ~120s) for the app's real window to exist, then shows the key prompt
+// (or opens the menu directly when a saved key is present). Cold starts can take
+// longer than 5 seconds, so a one-shot timer is not reliable.
+static void VenomWaitAndStartLogin(NSInteger attempt) {
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            VenomWaitAndStartLogin(attempt);
+        });
+        return;
+    }
+
+    UIWindow *window = VenomActiveWindow();
+    if (!window && attempt < 240) {
+        if (attempt == 0 || attempt % 10 == 0) {
+            NSLog(@"[Venom] waiting for app window (attempt %ld, scenes=%lu)",
+                  (long)attempt, (unsigned long)UIApplication.sharedApplication.connectedScenes.count);
+        }
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            VenomWaitAndStartLogin(attempt + 1);
+        });
+        return;
+    }
+    if (!window) {
+        NSLog(@"[Venom] no app window found, aborting");
+        return;
+    }
+
+    NSLog(@"[Venom] app window ready: %@ bounds=%@", window, NSStringFromCGRect(window.bounds));
+
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    NSString *savedKey = [defaults objectForKey:[NSString stringWithUTF8String:oxorany("SavedLoginKey")]];
+    BOOL lastFailed = [defaults boolForKey:[NSString stringWithUTF8String:oxorany("LastLoginFailed")]];
+
+    if (savedKey && savedKey.length > 0 && !lastFailed) {
+        dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+            BOOL ok = performLoginWithKey(savedKey);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (ok) {
+                    if (g_loginTimeoutTimer) {
+                        dispatch_source_cancel(g_loginTimeoutTimer);
+                        g_loginTimeoutTimer = nil;
+                    }
+                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                        extraInfoInstance = [_gVa1KpYoL9xT new];
+                        [extraInfoInstance KhanhTrinh];
+                        __VenomOpenMenuWhenReady();
+                    });
+                } else {
+                    showLoginAlert();
+                }
+            });
+        });
+    } else {
+        showLoginAlert();
     }
 }
 
@@ -1273,16 +1399,16 @@ static void __start_xbgFvQda(void) {
         dispatch_resume(g_loginTimeoutTimer);
     }
 
-    customViewClass = objc_allocateClassPair([UIView class], oxorany("CustomView"), 0);
+    customViewClass = objc_allocateClassPair([UIView class], oxorany("VenomOverlayView_a7f3c9"), 0);
     class_addMethod(customViewClass, sel_registerName(oxorany("pointInside:withEvent:")), (IMP)customPointInside, "c@:@{CGPoint=dd}@");
     class_addMethod(customViewClass, sel_registerName(oxorany("hitTest:withEvent:")), (IMP)customHitTest, "@@:@{CGPoint=dd}@");
     objc_registerClassPair(customViewClass);
 
-    handlerClass = objc_allocateClassPair([NSObject class], oxorany("Handler"), 0);
+    handlerClass = objc_allocateClassPair([NSObject class], oxorany("VenomTouchHandler_a7f3c9"), 0);
     class_addMethod(handlerClass, sel_registerName(oxorany("__func_s8eM9oyg:")), (IMP)handlerFunc, "v@:@");
     objc_registerClassPair(handlerClass);
 
-    DynamicAlertViewClass = objc_allocateClassPair([UIView class], oxorany("DynamicAlertView"), 0);
+    DynamicAlertViewClass = objc_allocateClassPair([UIView class], oxorany("VenomAlertView_a7f3c9"), 0);
     SEL selInit = sel_registerName(oxorany("initWithTitle:message:placeholder:"));
     class_addMethod(DynamicAlertViewClass, selInit, (IMP)dyn_init, "@@:@@@");
     class_addMethod(DynamicAlertViewClass, sel_registerName(oxorany("loginButtonTapped")), (IMP)dyn_loginTapped, "v@:");
@@ -1293,79 +1419,51 @@ static void __start_xbgFvQda(void) {
     class_addMethod(DynamicAlertViewClass, sel_registerName(oxorany("textFieldShouldReturn:")), (IMP)dyn_textFieldShouldReturn, "B@:@");
     objc_registerClassPair(DynamicAlertViewClass);
 
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        UIWindow *window = UIApplication.sharedApplication.windows.firstObject;
-        if (!window) {
-            return;
-        }
+    NSLog(@"[Venom] dylib loaded (overlay=%d handler=%d alert=%d)",
+          customViewClass != nil, handlerClass != nil, DynamicAlertViewClass != nil);
 
-        if (!checkAndHandleUDID()) {
-
-        } else {
-            // continua
-        }
-
-        NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-        NSString *savedKey = [defaults objectForKey:[NSString stringWithUTF8String:oxorany("SavedLoginKey")]];
-        BOOL lastFailed = [defaults boolForKey:[NSString stringWithUTF8String:oxorany("LastLoginFailed")]];
-
-        if (savedKey && savedKey.length > 0 && !lastFailed) {
-            dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-                BOOL ok = performLoginWithKey(savedKey);
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    if (ok) {
-                        if (g_loginTimeoutTimer) {
-                            dispatch_source_cancel(g_loginTimeoutTimer);
-                            g_loginTimeoutTimer = nil;
-                        }
-                        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                            extraInfoInstance = [_gVa1KpYoL9xT new];
-                            [extraInfoInstance KhanhTrinh];
-                            __sub_SetupOverlay();
-                            __sub_VjQZKjgZ();
-                        });
-                    }
-                });
-            });
-        } else {
-            showLoginAlert();
-        }
+    // Start looking for the app window shortly after launch; keeps retrying until it exists.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        VenomWaitAndStartLogin(0);
     });
 }
 
 __attribute__((visibility("hidden")))
 static void __sub_SetupOverlay(void) {
-    UIWindow *window = nil;
-    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
-        if (![scene isKindOfClass:[UIWindowScene class]]) continue;
-        UIWindowScene *ws = (UIWindowScene *)scene;
-        if (ws.activationState != UISceneActivationStateForegroundActive) continue;
-        for (UIWindow *w in ws.windows) {
-            if (w.isKeyWindow && !w.hidden && CGRectGetWidth(w.frame) > 0) {
-                window = w;
-                break;
-            }
-        }
-        if (window) break;
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __sub_SetupOverlay();
+        });
+        return;
     }
-    if (!window) return;
+    UIWindow *window = VenomActiveWindow();
+    if (!window) {
+        NSLog(@"[Venom] setupOverlay: app window not ready");
+        return;
+    }
     __g_window = window;
 
-    __ctx = (__struct_MenuContext *)calloc(1, sizeof(__struct_MenuContext));
+    if (!__ctx) {
+        __ctx = (__struct_MenuContext *)calloc(1, sizeof(__struct_MenuContext));
+    }
+    if (!__ctx->__view_container) {
+        __ctx->__view_container = [[customViewClass alloc] initWithFrame:__g_window.bounds];
+        __ctx->__view_container.backgroundColor = UIColor.clearColor;
+        __ctx->__view_container.userInteractionEnabled = NO;
+        __ctx->__view_container.multipleTouchEnabled = YES;
+        __ctx->__view_container.exclusiveTouch = NO;
+        __ctx->__view_container.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        objc_setAssociatedObject(__ctx->__view_container, kAllowTouchKey, @(NO), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
-    __ctx->__view_container = [[customViewClass alloc] initWithFrame:__g_window.bounds];
-    __ctx->__view_container.backgroundColor = UIColor.clearColor;
-    __ctx->__view_container.userInteractionEnabled = NO;
-    __ctx->__view_container.multipleTouchEnabled = YES;
-    __ctx->__view_container.exclusiveTouch = NO;
-    objc_setAssociatedObject(__ctx->__view_container, kAllowTouchKey, @(NO), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-
-    __fn_hideCaptureForView(__ctx->__view_container, StreamerMode);
-    __sub_TouchGestureInit(__g_window);
+        __fn_hideCaptureForView(__ctx->__view_container, StreamerMode);
+        __sub_TouchGestureInit(__g_window);
+    }
+    NSLog(@"[Venom] setupOverlay: ready on window %@ bounds=%@", __g_window, NSStringFromCGRect(__g_window.bounds));
 }
 
 __attribute__((visibility("hidden")))
 static void __sub_TouchGestureInit(UIWindow *w) {
+    if (!w || __g_handler) return;
     __g_handler = [[handlerClass alloc] init];
     UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:__g_handler action:@selector(__func_s8eM9oyg:)];
     tap.numberOfTapsRequired = 2;
@@ -1376,13 +1474,20 @@ static void __sub_TouchGestureInit(UIWindow *w) {
 __attribute__((visibility("hidden")))
 static void __sub_VjQZKjgZ(void) {
 
-    if (!__ctx || !__g_window) return;
     if (![NSThread isMainThread]) {
         dispatch_async(dispatch_get_main_queue(), ^{
             __sub_VjQZKjgZ();
         });
         return;
     }
+
+    if (!__ctx || !__g_window) {
+        UIWindow *window = VenomActiveWindow();
+        if (window) {
+            __sub_SetupOverlay();
+        }
+    }
+    if (!__ctx || !__g_window) return;
 
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
 if ([defaults objectForKey:ENCRYPT_NS("StreamerMode")] != nil) {
@@ -1409,16 +1514,19 @@ if ([defaults objectForKey:ENCRYPT_NS("StreamerMode")] != nil) {
 
         if (!__ctx->__view_controller) {
             __ctx->__view_controller = [[_m1Bf03WvGkXe alloc] init];
-            __ctx->__view_controller.view.frame = UIScreen.mainScreen.bounds;
-            __ctx->__view_controller.view.backgroundColor = UIColor.clearColor;
-            __ctx->__view_controller.view.userInteractionEnabled = YES;
-            __ctx->__view_controller.view.multipleTouchEnabled = YES;
         }
+        __ctx->__view_controller.view.frame = __ctx->__view_container.bounds;
+        __ctx->__view_controller.view.backgroundColor = UIColor.clearColor;
+        __ctx->__view_controller.view.userInteractionEnabled = YES;
+        __ctx->__view_controller.view.multipleTouchEnabled = YES;
+        __ctx->__view_controller.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
 
 
         if (!__ctx->__view_controller.view.superview) {
             [__ctx->__view_container addSubview:__ctx->__view_controller.view];
         }
+
+        NSLog(@"[Venom] menu opened on %@ (bounds=%@)", __g_window, NSStringFromCGRect(__g_window.bounds));
 
     } else {
 
@@ -1439,6 +1547,31 @@ if (renderView) {
 }
 
     }
+}
+
+// Opens the menu once the app window is available (retries for up to ~60s).
+__attribute__((visibility("hidden")))
+static void __VenomOpenMenuWhenReady(void) {
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __VenomOpenMenuWhenReady();
+        });
+        return;
+    }
+    static NSInteger attempt = 0;
+    UIWindow *window = VenomActiveWindow();
+    if (!window || CGRectGetWidth(window.bounds) <= 0) {
+        if (attempt < 120) {
+            attempt++;
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                __VenomOpenMenuWhenReady();
+            });
+        }
+        return;
+    }
+    attempt = 0;
+    __sub_SetupOverlay();
+    __sub_VjQZKjgZ();
 }
 
 __attribute__((visibility("default"))) extern "C"

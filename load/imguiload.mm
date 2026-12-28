@@ -26,26 +26,42 @@ _gVa1KpYoL9xT *extraInfoInstance = nil;
 #pragma mark - ImGui Activation Logic
 
 - (void)KhanhTrinh {
+    static NSInteger khanhRetry = 0;
+    UIWindow *hostWindow = VenomActiveWindow();
     UIViewController *controller = [_gVa1KpYoL9xT currentViewController];
-    if (!controller) return;
+    if (!controller) controller = hostWindow.rootViewController;
+    if (!controller || !controller.view) {
+        if (khanhRetry < 120) {
+            khanhRetry++;
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                [self KhanhTrinh];
+            });
+        }
+        return;
+    }
+    khanhRetry = 0;
 
-    UIView *backgroundView = [controller.view viewWithTag:100];
+    UIView *hostView = controller.view;
+    CGRect hostBounds = hostView.bounds;
+
+    UIView *backgroundView = [hostView viewWithTag:100];
     if (!backgroundView) {
-        CGRect screenBounds = [UIScreen mainScreen].bounds;
-        backgroundView = [[PassthroughView alloc] initWithFrame:screenBounds];
+        backgroundView = [[PassthroughView alloc] initWithFrame:hostBounds];
         backgroundView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         backgroundView.tag = 100;
         backgroundView.backgroundColor = [UIColor clearColor];
         backgroundView.multipleTouchEnabled = YES;
         backgroundView.userInteractionEnabled = NO;
-        [controller.view addSubview:backgroundView];
+        [hostView addSubview:backgroundView];
+    } else {
+        backgroundView.frame = hostBounds;
     }
 
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        backgroundView.frame = [UIScreen mainScreen].bounds;
-        SetStreamerMode(StreamerMode); 
+        backgroundView.frame = hostView.bounds;
         protectedView = backgroundView;
         renderView = backgroundView;
+        __fn_hideCaptureForView(backgroundView, StreamerMode);
     });
 
     if (!_vna) {
@@ -55,13 +71,15 @@ _gVa1KpYoL9xT *extraInfoInstance = nil;
     [_kRt85NyZjPoX _mWx41FrTcQaL:true];
 
     UIView *menuView = _vna.view;
-if (menuView && ![menuView isDescendantOfView:[UIApplication sharedApplication].windows[0].rootViewController.view]) {
-    [[UIApplication sharedApplication].windows[0].rootViewController.view addSubview:menuView];
+    if (menuView && menuView.superview != hostView) {
+        menuView.frame = hostView.bounds;
+        menuView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        [hostView addSubview:menuView];
 
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        __fn_hideCaptureForView(menuView, StreamerMode);
-    });
-}
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            __fn_hideCaptureForView(menuView, StreamerMode);
+        });
+    }
 
     backgroundView.hidden = NO;
 }
@@ -196,7 +214,9 @@ if (menuView && ![menuView isDescendantOfView:[UIApplication sharedApplication].
 }
 
 + (UIViewController *)fetchViewControllerFromRootViewController {
-    UIViewController *vc = [UIApplication sharedApplication].delegate.window.rootViewController;
+    UIWindow *window = [UIApplication sharedApplication].delegate.window;
+    if (!window.rootViewController) window = VenomActiveWindow();
+    UIViewController *vc = window.rootViewController;
     while (vc) {
         if ([vc isKindOfClass:[UITabBarController class]]) {
             vc = [(UITabBarController *)vc selectedViewController];

@@ -13,6 +13,11 @@
 #import "LIB/IMGUI/imgui.h"
 #import "LIB/IMGUI/imgui_impl_metal.h"
 
+// MARK: - Shared window helpers (implemented in load.mm)
+UIWindow *VenomActiveWindow(void);
+UIWindowScene *VenomActiveWindowScene(void);
+UIWindow *VenomNewOverlayWindow(void);
+
 #define KhanhTrinh _qvJVKpzzCYIO
 #define tapIconView2 _eo72eVuy4HK8
 #define tapIconView _BuNweL0kflws

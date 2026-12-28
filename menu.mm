@@ -400,6 +400,7 @@ NSData *aesDecrypt(NSData *data, NSData *key, NSData *iv) {
     AimTarget = [dict[@(oxorany("AimTarget"))] intValue];
 
     menuAlpha = [dict[@(oxorany("menuAlpha"))] floatValue];
+    if (!(menuAlpha > 0.0f)) menuAlpha = 1.0f;
     selectedColorIndex = [dict[@(oxorany("selectedColorIndex"))] intValue];
 
     if (!colorValues || selectedColorIndex < 0 || selectedColorIndex >= colorValues.count) {
@@ -542,6 +543,15 @@ NSArray<UIColor *> *colorValues = @[
     return shared;
 }
 
+- (void)loadView {
+    UIWindow *window = VenomActiveWindow();
+    CGRect bounds = (window && CGRectGetWidth(window.bounds) > 0 && CGRectGetHeight(window.bounds) > 0) ? window.bounds : UIScreen.mainScreen.bounds;
+    UIView *root = [[UIView alloc] initWithFrame:bounds];
+    root.backgroundColor = UIColor.clearColor;
+    root.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    self.view = root;
+}
+
 - (void)viewDidLoad {
     [super viewDidLoad];
     
@@ -553,12 +563,20 @@ NSArray<UIColor *> *colorValues = @[
         [self resetSettingsToDefaults];
     }
 
-    CGFloat menuWidth = 425, menuHeight = 340;
+    if (!(menuAlpha > 0.0f)) menuAlpha = 1.0f;
+    if (!self.panelAccentColor) {
+        self.panelAccentColor = colorValues[0];
+        panelAccentColor = self.panelAccentColor;
+    }
+
     CGSize screenSize = self.view.bounds.size;
+    CGFloat menuWidth = MIN(425.0, screenSize.width - 16.0);
+    CGFloat menuHeight = MIN(340.0, screenSize.height - 16.0);
     CGRect menuFrame = CGRectMake((screenSize.width - menuWidth) / 2,
                                   (screenSize.height - menuHeight) / 2,
                                   menuWidth,
                                   menuHeight);
+    NSLog(@"[Venom] menu viewDidLoad: screen=%@ menu=%@", NSStringFromCGSize(screenSize), NSStringFromCGRect(menuFrame));
 
     menuContainer = [[UIView alloc] initWithFrame:menuFrame];
     menuContainer.alpha = menuAlpha;

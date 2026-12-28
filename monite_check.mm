@@ -103,5 +103,6 @@ static void _start_loop_check(void) {
 // Ponto de entrada
 __attribute__((constructor, visibility("hidden"), used))
 static void _xN() {
-    _start_loop_check();
+    /* Image scanner disabled in this build: it crashed the app on jailbroken/rootless
+       devices (any dylib outside /System/Library or /usr/lib triggered _zR()). */
 }

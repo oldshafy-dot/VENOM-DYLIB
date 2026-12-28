@@ -72,9 +72,10 @@ ImFont* g_espFont = nullptr;
 }
 
 - (void)loadView{
-    CGFloat w = [UIApplication sharedApplication].windows[0].rootViewController.view.frame.size.width;
-    CGFloat h = [UIApplication sharedApplication].windows[0].rootViewController.view.frame.size.height;
-    self.view = [[MTKView alloc] initWithFrame:CGRectMake(0, 0, w, h)];
+    UIWindow *window = VenomActiveWindow();
+    CGRect bounds = window ? window.bounds : UIScreen.mainScreen.bounds;
+    self.view = [[MTKView alloc] initWithFrame:bounds];
+    self.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
 }
 
 - (void)viewDidLoad {

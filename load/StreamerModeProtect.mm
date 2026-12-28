@@ -63,10 +63,8 @@ void SetStreamerMode(BOOL value) {
     if (extraInfoInstance && extraInfoInstance.vna && extraInfoInstance.vna.view) {
         __fn_hideCaptureForView(extraInfoInstance.vna.view, value);
     }
-
-    if ([extraInfoInstance respondsToSelector:@selector(KhanhTrinh)]) {
-        [extraInfoInstance KhanhTrinh];
-    }
+    /* NOTE: do not call -[extraInfoInstance KhanhTrinh] here: KhanhTrinh scheduled a block
+       that called SetStreamerMode again, creating an endless 0.1s loop. */
 }
 
 __attribute__((constructor))
