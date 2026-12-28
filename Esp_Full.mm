@@ -156,6 +156,9 @@ ImFont* g_espFont = nullptr;
         ImFont* font = ImGui::GetFont();
         font->Scale = 18.f / font->FontSize;
         
+// Offsets guard: if ESP offsets not loaded, disable ESP silently
+extern bool offsetsLoaded; // will be set by load.mm when offsets are fetched/embedded
+
 CGFloat screenWidth = [UIScreen mainScreen].bounds.size.width;
 CGFloat screenHeight = [UIScreen mainScreen].bounds.size.height;
 
@@ -164,11 +167,11 @@ CGFloat y = (screenHeight - 261) / 2.0;
 
         ImGui::SetNextWindowPos(ImVec2(x, y), ImGuiCond_FirstUseEver);
 
-            if (enableESP) {
+            if (enableESP && offsetsLoaded) {
         DrawEsp();
     }
 
-    if (Aimbot) {
+    if (Aimbot && offsetsLoaded) {
         AimbotRun();
     }
 

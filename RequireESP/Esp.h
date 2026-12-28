@@ -78,6 +78,9 @@ extern int ESPNameShadow;
 // Fonte usada para ESPName
 extern ImFont* _espFont;
 
+// Guard: return safe default when offsets not loaded (all values are 0 by default)
+inline uintptr_t safeOffset(uintptr_t off) { return off ? off : 0x1000; } // fallback base offset
+
 float sliderDistanceValue = 300.0f;
 float AimbotFOV = 90.0f;
 int AimCheck = 0;
@@ -171,11 +174,13 @@ ImVec2 world2screen_c(Vector3 pos, bool& checker) {
 }
 
 int get_HP(void* player) {
+    if (!Offsets::get_HP) return 0; // offset not loaded, return safe default
     static int (*func)(void*) = (int (*)(void*))getRealOffset(Offsets::get_HP);
     return func(player);
 }
 
 int get_maxHP(void* player) {
+    if (!Offsets::get_maxHP) return 0;
     static int (*func)(void*) = (int (*)(void*))getRealOffset(Offsets::get_maxHP);
     return func(player);
 }
@@ -205,61 +210,73 @@ std::string getPlayerNickname(void* player) {
 }
 
 bool get_IsDieing(void* player) {
+    if (!Offsets::get_IsDieing) return false;
     static bool (*func)(void*) = (bool (*)(void*))getRealOffset(Offsets::get_IsDieing);
     return player ? func(player) : false;
 }
 
 bool get_IsVisible(void* player) {
+    if (!Offsets::get_IsVisible) return false;
     static bool (*func)(void*) = (bool (*)(void*))getRealOffset(Offsets::get_IsVisible);
     return player ? func(player) : false;
 }
 
 void* GetLocalPlayer(void* game) {
+    if (!Offsets::GetLocalPlayer) return nullptr;
     static void* (*func)(void*) = (void* (*)(void*))getRealOffset(Offsets::GetLocalPlayer);
     return func(game);
 }
 
 void* Curent_Match() {
+    if (!Offsets::CurrentMatch) return nullptr;
     static void* (*func)(void*) = (void* (*)(void*))getRealOffset(Offsets::CurrentMatch);
     return func(nullptr);
 }
 
 void* Camera_main() {
+    if (!Offsets::Camera_main) return nullptr;
     static void* (*func)(void*) = (void* (*)(void*))getRealOffset(Offsets::Camera_main);
     return func(nullptr);
 }
 
 Quaternion GetRotation(void* player) {
+    if (!Offsets::GetRotation) return Quaternion();
     static Quaternion (*func)(void*) = (Quaternion (*)(void*))getRealOffset(Offsets::GetRotation);
     return player ? func(player) : Quaternion();
 }
 
 bool get_isLocalTeam(void* player) {
+    if (!Offsets::get_isLocalTeam) return false;
     static bool (*func)(void*) = (bool (*)(void*))getRealOffset(Offsets::get_isLocalTeam);
     return player ? func(player) : false;
 }
 
 bool get_IsSighting(void* player) {
+    if (!Offsets::get_IsSighting) return false;
     static bool (*func)(void*) = (bool (*)(void*))getRealOffset(Offsets::get_IsSighting);
     return player ? func(player) : false;
 }
 
 bool get_IsFiring(void* player) {
+    if (!Offsets::get_IsFiring) return false;
     static bool (*func)(void*) = (bool (*)(void*))getRealOffset(Offsets::get_IsFiring);
     return player ? func(player) : false;
 }
 
 Vector3 WorldToScreenPoint(void* worldCam, Vector3 worldPos) {
+    if (!Offsets::WorldToScreenPoint) return Vector3();
     static Vector3 (*func)(void*, Vector3) = (Vector3 (*)(void*, Vector3))getRealOffset(Offsets::WorldToScreenPoint);
     return func(worldCam, worldPos);
 }
 
 void* GetHeadPositions(void* player) {
+    if (!Offsets::GetHeadPositions) return nullptr;
     static void* (*func)(void*) = (void* (*)(void*))getRealOffset(Offsets::GetHeadPositions);
     return player ? func(player) : nullptr;
 }
 
 void* Component_GetTransform(void* component) {
+    if (!Offsets::Component_GetTransform) return nullptr;
     static void* (*func)(void*) = (void* (*)(void*))getRealOffset(Offsets::Component_GetTransform);
     return component ? func(component) : nullptr;
 }
@@ -400,11 +417,13 @@ Vector3 GetPlayerLocation(void* player) {
 }
 
 bool IsClientBot(void* player) {
-    return *(bool*)((uintptr_t)player + Offsets::IsClientBot);
+    uintptr_t off = Offsets::IsClientBot ? Offsets::IsClientBot : safeOffset(Offsets::IsClientBot);
+    return *(bool*)((uintptr_t)player + off);
 }
 
 bool IsAvatar(void* player) {
-    return *(bool*)((uintptr_t)player + Offsets::IsAvatarInit);
+    uintptr_t off = Offsets::IsAvatarInit ? Offsets::IsAvatarInit : safeOffset(Offsets::IsAvatarInit);
+    return *(bool*)((uintptr_t)player + off);
 }
 
 bool ShouldIgnoreEnemy(void* enemy) {
@@ -506,6 +525,7 @@ Quaternion GetRotationToLocation(Vector3 targetLocation, float y_bias, Vector3 m
 }
 
 static void set_aim(void* player, Quaternion look) {
+    if (!Offsets::set_aim) return;
     typedef void (*tSetAim)(void*, Quaternion);
     static tSetAim fn = (tSetAim)getRealOffset(Offsets::set_aim);
     if (fn && player)

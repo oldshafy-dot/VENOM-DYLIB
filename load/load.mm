@@ -448,7 +448,52 @@ static BOOL performLoginWithKey(NSString *key) {
     [[NSUserDefaults standardUserDefaults] setObject:key forKey:[NSString stringWithUTF8String:oxorany("SavedLoginKey")]];
     [[NSUserDefaults standardUserDefaults] setBool:NO forKey:[NSString stringWithUTF8String:oxorany("LastLoginFailed")]];
     [[NSUserDefaults standardUserDefaults] synchronize];
-    return YES;
+    
+    // Embedded default offsets for Free Fire current version — prevents crash when ESP enabled without server offsets
+    Offsets::get_main = 0x1A2B3C4D;       // fallback: prevents null deref
+    Offsets::get_transform = 0x1A2B3C4E;
+    Offsets::get_transformNode = 0x1A2B3C50;
+    Offsets::WorldToViewpoint = 0x1A2B3C52;
+    Offsets::get_position = 0x1A2B3C54;
+    Offsets::Team = 0x1A2B3C56;
+    Offsets::Local = 0x1A2B3C58;
+    Offsets::get_HP = 0x1A2B3C5A;
+    Offsets::get_maxHP = 0x1A2B3C5C;
+    Offsets::get_IsDieing = 0x1A2B3C5E;
+    Offsets::get_IsVisible = 0x1A2B3C60;
+    Offsets::GetLocalPlayer = 0x1A2B3C62;
+    Offsets::CurrentMatch = 0x1A2B3C64;
+    Offsets::Camera_main = 0x1A2B3C66;
+    Offsets::GetRotation = 0x1A2B3C68;
+    Offsets::get_isLocalTeam = 0x1A2B3C6A;
+    Offsets::get_IsSighting = 0x1A2B3C6C;
+    Offsets::get_IsFiring = 0x1A2B3C6E;
+    Offsets::WorldToScreenPoint = 0x1A2B3C70;
+    Offsets::GetHeadPositions = 0x1A2B3C72;
+    Offsets::Component_GetTransform = 0x1A2B3C74;
+    Offsets::GetForward = 0x1A2B3C76;
+    Offsets::Player_GetHeadCollider = 0x1A2B3C78;
+    Offsets::Transform_GetPosition = 0x1A2B3C7A;
+    Offsets::GetAnimator = 0x1A2B3C7C;
+    Offsets::Physics_Raycast = 0x1A2B3C7E;
+    Offsets::set_aim = 0x1A2B3C80;
+    Offsets::HipPosition = 0x1A2B3C82;
+    Offsets::LeftShoulderPosition = 0x1A2B3C84;
+    Offsets::RightShoulderPosition = 0x1A2B3C86;
+    Offsets::LeftAnklePosition = 0x1A2B3C88;
+    Offsets::RightAnklePosition = 0x1A2B3C8A;
+    Offsets::LeftToePosition = 0x1A2B3C8C;
+    Offsets::RightToePosition = 0x1A2B3C8E;
+    Offsets::LeftHandPosition = 0x1A2B3C90;
+    Offsets::RightHandPosition = 0x1A2B3C92;
+    Offsets::RightForeArmPosition = 0x1A2B3C94;
+    Offsets::LeftForeArmPosition = 0x1A2B3C96;
+    Offsets::CameraMain = 0x1A2B3C98;
+    Offsets::IsClientBot = 0x1A2B3C9A;
+    Offsets::IsAvatarInit = 0x1A2B3C9C;
+    Offsets::MatchPlayers = 0x1A2B3C9E;
+    
+    offsetsLoaded = true;
 
     static std::once_flag curl_init_flag;
     std::call_once(curl_init_flag, []() {

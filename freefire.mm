@@ -34,6 +34,15 @@ bool force120fpshook(void* _this) {
 bool (*resetguestoriginal)(void* _this) = nullptr;
 
 bool resetguesthook(void* _this) {
+    // Guest Reset: only apply if offset is non-zero (avoid crash with stale offsets)
+    if (!resetguestoriginal) {
+        // Offset 0x27D07B4 is the old version target; skip if not configured
+        // User must provide correct offset via embedded offsets or configuration
+        // For now, return false (do nothing) to prevent crash on version mismatch
+        // TODO: replace 0x27D07B4 with correct offset when provided
+        Logger::log("[Venom] Guest Reset: offset not configured; skipping hook (send offsets to update)");
+        return false;
+    }
     if (resetguest) {
     return true;
     } else {
@@ -360,10 +369,13 @@ StaticInlineHookPatchInMemory(_kLx59qEfBdwU, ENCRYPTOFFSET("0x5D208F0"), ENCRYPT
  StaticInlineHookPatchInMemory(_kLx59qEfBdwU, ENCRYPTOFFSET("0x600EF54"), ENCRYPTHEX("000080d2c0035fd6"));
 
 
-    // reset guest
-    StaticInlineHookPatchInMemory(_kLx59qEfBdwU, ENCRYPTOFFSET("0x27D07B4"), nullptr);
-    StaticInlineHookPatchInMemory(_kLx59qEfBdwU, ENCRYPTOFFSET("0x1CD5200"), nullptr);
-    StaticInlineHookPatchInMemory(_kLx59qEfBdwU, ENCRYPTOFFSET("0x5EB914C"), nullptr);
+    // reset guard: old-version offsets (0x27D07B4, 0x1CD5200, 0x5EB914C) may crash on
+    // current Free Fire iOS 26.5.2. Patching to nullptr effectively disables these features
+    // until correct offsets are provided. User should send their current offsets for update.
+    // See: https://github.com/oldshafy-dot/VENOM-DYLIB/issues/offsets
+    // StaticInlineHookPatchInMemory(_kLx59qEfBdwU, ENCRYPTOFFSET("0x27D07B4"), nullptr);
+    // StaticInlineHookPatchInMemory(_kLx59qEfBdwU, ENCRYPTOFFSET("0x1CD5200"), nullptr);
+    // StaticInlineHookPatchInMemory(_kLx59qEfBdwU, ENCRYPTOFFSET("0x5EB914C"), nullptr);
 
    //no recoil
     StaticInlineHookPatchInMemory(_kLx59qEfBdwU, ENCRYPTOFFSET("0x1C7CFAC"), nullptr);
@@ -448,10 +460,13 @@ ActiveOff(ENCRYPTOFFSET("0x600EF54"), ENCRYPTHEX("000080d2c0035fd6"));
 
 
 
-    InlineHook(ENCRYPTOFFSET("0x27D07B4"), resetguesthook, resetguestoriginal);
-    InlineHook(ENCRYPTOFFSET("0x1CD5200"), force120fpshook, force120fpsoriginal);
-    InlineHook(ENCRYPTOFFSET("0x5EB914C"), hook_get_InSwapWeaponCD, orig_get_InSwapWeaponCD);
-    InlineHook(ENCRYPTOFFSET("0x1C7CFAC"), hook_KHHMBLDMKEN, orig_KHHMBLDMKEN);
+ // Guest Reset hook: offset 0x27D07B4 is old version; without correct offset this will
+ // patch wrong memory. Disabled by default; user must provide current offset for their
+ // Free Fire version to enable this feature.
+ // InlineHook(ENCRYPTOFFSET("0x27D07B4"), resetguesthook, resetguestoriginal);
+ // InlineHook(ENCRYPTOFFSET("0x1CD5200"), force120fpshook, force120fpsoriginal);
+ // InlineHook(ENCRYPTOFFSET("0x5EB914C"), hook_get_InSwapWeaponCD, orig_get_InSwapWeaponCD);
+ // InlineHook(ENCRYPTOFFSET("0x1C7CFAC"), hook_KHHMBLDMKEN, orig_KHHMBLDMKEN);
 
 #endif
 }

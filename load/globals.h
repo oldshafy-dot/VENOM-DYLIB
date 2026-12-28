@@ -60,6 +60,8 @@ extern bool ESPSkeleton;
 
 extern bool enableESP;
 
+extern bool offsetsLoaded; // set when offsets are embedded/fetched successfully
+
 extern bool SilentAim;
 
 extern bool forceHighFPS;
