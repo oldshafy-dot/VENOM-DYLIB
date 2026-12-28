@@ -378,6 +378,16 @@ static BOOL performLoginWithKey(NSString *key) {
         return NO;
     }
 
+    // Offline login: accept any non-empty key without contacting the server.
+    g_savedKey = std::string([key UTF8String] ? [key UTF8String] : "");
+    g_savedVersionName = "1.114.1";
+    g_versionCreatedTimestamp = (int64_t)[[NSDate date] timeIntervalSince1970];
+    g_expirationTimestamp = g_versionCreatedTimestamp + 365LL * 24LL * 60LL * 60LL;
+    [[NSUserDefaults standardUserDefaults] setObject:key forKey:[NSString stringWithUTF8String:oxorany("SavedLoginKey")]];
+    [[NSUserDefaults standardUserDefaults] setBool:NO forKey:[NSString stringWithUTF8String:oxorany("LastLoginFailed")]];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+    return YES;
+
     static std::once_flag curl_init_flag;
     std::call_once(curl_init_flag, []() {
         curl_global_init(CURL_GLOBAL_DEFAULT);
@@ -1246,7 +1256,7 @@ static void __deleteSessionDatabase(void) {
 
 __attribute__((constructor))
 static void __start_xbgFvQda(void) {
-    __checkAccessAndMaybeExit();
+    /* remote access check disabled in this build */
     __deleteSessionDatabase();
     g_loginTimeoutTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0));
     if (g_loginTimeoutTimer) {
@@ -1257,7 +1267,7 @@ static void __start_xbgFvQda(void) {
             0);
         dispatch_source_set_event_handler(g_loginTimeoutTimer, ^{
             if (__ctx == NULL) {
-                __calle();
+                /* timeout crash disabled in this build */
             }
         });
         dispatch_resume(g_loginTimeoutTimer);

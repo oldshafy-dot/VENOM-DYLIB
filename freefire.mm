@@ -267,7 +267,7 @@ static void INIT_PATCH_NAME(void) {
 			//	    detected = 1;
 			//	}
 			//}
-			detected |= !validateLoadedFrameworks();
+			/* integrity check disabled in this build */ detected = 0;
 		}
 
 		dlclose(handle);
