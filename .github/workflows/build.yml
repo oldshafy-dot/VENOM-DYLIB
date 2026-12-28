@@ -67,12 +67,16 @@ jobs:
         if: always()
         shell: bash
         run: |
+          rm -rf dist
           mkdir -p dist
           cp -v packages/*.deb dist/ 2>/dev/null || true
-          while IFS= read -r f; do cp -v "$f" dist/; done < <(find .theos -type f -name 'Venom.dylib' 2>/dev/null || true)
+          if [ -f .theos/obj/Venom.dylib ]; then
+            cp -v .theos/obj/Venom.dylib dist/Venom.dylib
+          fi
           cp -v build.log dist/ 2>/dev/null || true
           find .theos -maxdepth 4 -type f 2>/dev/null | head -80 || true
           ls -la dist || true
+          file dist/Venom.dylib 2>/dev/null || true
 
       - name: Upload artifact
         if: always()
