@@ -1,0 +1,100 @@
+name: Build VENOM dylib
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-venom
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: macos-15
+    env:
+      THEOS: /Users/runner/theos
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build prerequisites
+        shell: bash
+        run: |
+          set -euxo pipefail
+          brew install ldid xz
+          command -v ldid
+          ldid -V || true
+
+      - name: Install Theos
+        shell: bash
+        run: |
+          set -euxo pipefail
+          rm -rf "$THEOS"
+          git clone --depth=1 --recursive https://github.com/theos/theos.git "$THEOS"
+          test -f "$THEOS/makefiles/common.mk"
+          mkdir -p "$THEOS/sdks"
+          SDK_ROOT="$(xcode-select -p)/Platforms/iPhoneOS.platform/Developer/SDKs"
+          SDK="$(find "$SDK_ROOT" -maxdepth 1 -type d -name 'iPhoneOS*.sdk' | sort -V | tail -1)"
+          test -n "$SDK"
+          ln -sfn "$SDK" "$THEOS/sdks/$(basename "$SDK")"
+          ls -la "$THEOS/sdks"
+
+      - name: Verify Xcode toolchain
+        shell: bash
+        run: |
+          set -euxo pipefail
+          xcode-select -p
+          xcodebuild -version
+          clang --version
+          xcrun --sdk iphoneos --show-sdk-path
+          ldid -V || true
+
+      - name: Build
+        shell: bash
+        run: |
+          set -euxo pipefail
+          make clean || true
+          make package FINALPACKAGE=1 2>&1 | tee build.log
+
+      - name: Collect outputs
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp -v packages/*.deb dist/ 2>/dev/null || true
+          while IFS= read -r f; do cp -v "$f" dist/; done < <(find .theos -type f -name 'Venom.dylib' 2>/dev/null || true)
+          cp -v build.log dist/ 2>/dev/null || true
+          find .theos -maxdepth 4 -type f 2>/dev/null | head -80 || true
+          ls -la dist || true
+
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: VENOM-build
+          path: |
+            dist/*
+            packages/*
+          if-no-files-found: warn
+
+      - name: Publish build outputs to repo
+        if: always()
+        shell: bash
+        run: |
+          set -euxo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f dist || true
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "Build outputs [skip ci]"
+            git pull --rebase origin main || true
+            git push origin HEAD:main
+          fi

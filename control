@@ -1,0 +1,9 @@
+Package: venom
+Name: venom
+Depends: mobilesubstrate
+Version: 1.0.0
+Architecture: iphoneos-arm
+Description: VENOM iOS Dynamic Library
+Maintainer: venom
+Author: venom
+Section: Tweaks
