@@ -16,49 +16,50 @@ concurrency:
 jobs:
   build:
     if: "!contains(github.event.head_commit.message, '[skip ci]')"
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     env:
-      THEOS: /Users/runner/theos
+      THEOS: /home/runner/theos
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install build prerequisites
+      - name: Install system dependencies
         shell: bash
         run: |
           set -euxo pipefail
-          brew install ldid xz
-          command -v ldid
-          ldid -V || true
+          sudo apt-get update
+          sudo apt-get install -y build-essential fakeroot rsync curl perl zip unzip git libxml2 libtinfo6 xz-utils
 
-      - name: Install Theos
+      - name: Install Theos + iOS toolchain + SDK
         shell: bash
         run: |
           set -euxo pipefail
           rm -rf "$THEOS"
           git clone --depth=1 --recursive https://github.com/theos/theos.git "$THEOS"
-          test -f "$THEOS/makefiles/common.mk"
-          mkdir -p "$THEOS/sdks"
-          SDK_ROOT="$(xcode-select -p)/Platforms/iPhoneOS.platform/Developer/SDKs"
-          SDK="$(find "$SDK_ROOT" -maxdepth 1 -type d -name 'iPhoneOS*.sdk' | sort -V | tail -1)"
-          test -n "$SDK"
-          ln -sfn "$SDK" "$THEOS/sdks/$(basename "$SDK")"
+          mkdir -p "$THEOS/toolchain" "$THEOS/sdks"
+          curl -sL https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-x86_64.tar.xz | tar -xJ -C "$THEOS/toolchain/"
+          ls -la "$THEOS/toolchain/linux/iphone/bin" | head -40
+          "$THEOS/bin/install-sdk" latest
           ls -la "$THEOS/sdks"
+          echo "$THEOS/toolchain/linux/iphone/bin" >> "$GITHUB_PATH"
+          echo "$THEOS/bin" >> "$GITHUB_PATH"
 
-      - name: Verify Xcode toolchain
+      - name: Verify toolchain
         shell: bash
         run: |
           set -euxo pipefail
-          xcode-select -p
-          xcodebuild -version
-          clang --version
-          xcrun --sdk iphoneos --show-sdk-path
+          export PATH="$THEOS/toolchain/linux/iphone/bin:$THEOS/bin:$PATH"
+          which clang || true
+          clang --version || true
+          which ldid || true
           ldid -V || true
+          ls "$THEOS/sdks"
 
       - name: Build
         shell: bash
         run: |
           set -euxo pipefail
+          export PATH="$THEOS/toolchain/linux/iphone/bin:$THEOS/bin:$PATH"
           make clean || true
           make package FINALPACKAGE=1 2>&1 | tee build.log
 
